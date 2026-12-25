@@ -26,6 +26,7 @@ if end < start or start <= 0 or end > 65535:
 	sys.exit(1)
 	
 openedports = 0
+closedports = 0
 starttime = time.perf_counter()
 
 for port in range(start, end+1):
@@ -35,10 +36,18 @@ for port in range(start, end+1):
 		mysock.connect((host, port))
 		print(f'Port {port}/tcp is open')
 		openedports += 1
-	except OSError:
-		pass
+		
+	except ConnectionRefusedError:
+		closedports += 1
+		
+	except TimeoutError:
+		print(f'Port {port}/tcp is filtered')
+		
+	except OSError as e:
+		print(f'Port {port}/tcp error: {e}')
+	
 	finally:
 		mysock.close()
 		
 endtime = time.perf_counter()
-print(f'Scan finished: {openedports} open ports, {endtime - starttime:.3f}s')
+print(f'Scan finished: {openedports} open ports, {endtime - starttime:.3f}s\n{closedports} ports are closed!')
