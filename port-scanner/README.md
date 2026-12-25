@@ -1,6 +1,6 @@
 # Port Scanner
 
-A simple TCP port scanner written in Python. It checks which ports are open on a host.
+A simple TCP port scanner written in Python. It checks which ports on a host are open, closed or filtered.
 
 > Learning project, built as part of my penetration testing studies.
 
@@ -21,8 +21,9 @@ Invalid input (missing arguments, non-numeric ports, ports outside 1–65535, st
 ## Example output
 ```
 Port 4444/tcp is open
-Port 8000/tcp is open
-Scan finished: 2 open ports, 0.051s
+Port 5555/tcp is filtered
+Scan finished: 1 open ports, 0.272s
+8998 ports are closed!
 ```
 
 ## How it works
@@ -30,17 +31,18 @@ For each port in the range, the scanner opens a new TCP socket and tries to conn
 - the connection succeeds → **open**
 - the connection is refused (`ConnectionRefusedError`) → **closed**: the host answered that nothing is listening
 - no answer before the timeout (`TimeoutError`) → **filtered**: the packets are probably dropped by a firewall
+- any other network error (`OSError`, for example "No route to host") is printed with its message, and the scan goes on
 
-Only open ports are printed. Every socket is closed after the attempt.
+Open and filtered ports are printed. Closed ports are only counted and shown in the summary. Every socket is closed after the attempt.
 
 ## Limitations
 - Ports are scanned one by one. On real networks filtered ports stay silent, so each one waits for the full timeout, and a large range can take a long time.
-- Closed and filtered ports are not reported separately yet.
-- The timeout is fixed at 0.2 s: fast on localhost, but a slow host may not answer in time, and an open port would be missed.
+- A firewall that rejects connections instead of dropping them looks exactly like a closed port. A connect scan cannot tell the difference.
+- The timeout is fixed at 0.2 s: fast on localhost, but a slow host may not answer in time, and an open port would be reported as filtered.
 - TCP only, no UDP.
 
 ## Roadmap
-- [ ] Report closed and filtered ports separately
+- [x] Report closed and filtered ports separately
 - [ ] Configurable timeout for real networks
 - [ ] Multithreading to scan many ports in parallel
 
