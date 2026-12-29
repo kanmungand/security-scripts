@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 import socket
-import sys
 import time
+import argparse
 import concurrent.futures
-
-
-
-usage = f'Usage: {sys.argv[0]} <host> <start_port> <end_port>'
 
 def scan_port(host, port):
 
@@ -29,24 +25,19 @@ def scan_port(host, port):
 	finally:
 		mysock.close()
 
-if (len(sys.argv)-1) != 3:
-	print(usage)
-	sys.exit(1)
 
-host = sys.argv[1]
-
-try:	
-	start = int(sys.argv[2])
-	end = int(sys.argv[3])
+parser = argparse.ArgumentParser(description="Multithreaded TCP port scanner")
+parser.add_argument("host", help="target IP address or hostname")
+parser.add_argument("start_port", help="first port of the range", type=int)
+parser.add_argument("end_port", help="last port of the range", type=int)
+args = parser.parse_args()
+host = args.host	
+start = args.start_port
+end = args.end_port
 	
-	
-except ValueError:
-	print(usage)
-	sys.exit(1)
 
 if end < start or start <= 0 or end > 65535:
-	print(usage)
-	sys.exit(1)
+	parser.error('Ports must be between 1 and 65535, start must not be greater than end')
 	
 openedports = 0
 closedports = 0
