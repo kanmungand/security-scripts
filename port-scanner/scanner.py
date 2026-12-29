@@ -2,6 +2,8 @@
 import socket
 import sys
 import time
+import concurrent.futures
+
 
 
 usage = f'Usage: {sys.argv[0]} <host> <start_port> <end_port>'
@@ -50,19 +52,21 @@ openedports = 0
 closedports = 0
 starttime = time.perf_counter()
 
-for port in range(start, end+1):
 
-	p, status = scan_port(host, port)
+	
+with concurrent.futures.ThreadPoolExecutor(max_workers=100) as executor:
 
-	if status == 'open':
-		openedports += 1
-		print(f'Port {p}/tcp is open')
-	elif status == 'closed':
-		closedports += 1
-	elif status == 'filtered':
-		print(f'Port {p}/tcp is filtered')
-	else:
-		print(f'Port {p}/tcp has {status}')
+	results = executor.map(scan_port, [host] * (end-start+1), range(start,end+1))
+	for p, status in results:
+		if status == 'open':
+			openedports += 1
+			print(f'Port {p}/tcp is open')
+		elif status == 'closed':
+			closedports += 1
+		elif status == 'filtered':
+			print(f'Port {p}/tcp is filtered')
+		else:
+			print(f'Port {p}/tcp has {status}')
 	
 		
 endtime = time.perf_counter()
