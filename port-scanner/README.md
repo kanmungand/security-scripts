@@ -6,17 +6,28 @@ A simple multithreaded TCP port scanner written in Python. It checks which ports
 
 ## Requirements
 - Python 3
-- Standard library only (`socket`, `sys`, `time`, `concurrent.futures`), nothing to install
+- Standard library only (`socket`, `time`, `argparse`, `concurrent.futures`), nothing to install
 
 ## Usage
 ```bash
-./scanner.py <host> <start_port> <end_port>
+./scanner.py <host> <start_port> <end_port> [--threads N] [--timeout SECONDS]
 # or
-python3 scanner.py <host> <start_port> <end_port>
+python3 scanner.py <host> <start_port> <end_port> [--threads N] [--timeout SECONDS]
 ```
-Example: `./scanner.py 127.0.0.1 1 9000`
 
-Invalid input (missing arguments, non-numeric ports, ports outside 1–65535, start greater than end) prints a usage hint instead of crashing.
+| Option | Default | Allowed values | Description |
+|---|---|---|---|
+| `--threads` | 100 | 1–1000 | number of ports checked in parallel |
+| `--timeout` | 0.2 | more than 0, up to 10 | seconds to wait for an answer from each port |
+
+Examples:
+```bash
+./scanner.py 127.0.0.1 1 9000
+./scanner.py 192.168.1.10 1 1000 --threads 50 --timeout 1
+./scanner.py --help
+```
+
+Invalid input (missing arguments, non-numeric values, ports outside 1–65535, start greater than end, threads or timeout out of range) prints a usage hint with the reason instead of crashing.
 
 ## Example output
 ```
@@ -34,7 +45,9 @@ Each port is checked by the `scan_port()` function, which opens a new TCP socket
 - no answer before the timeout (`TimeoutError`) → **filtered**: the packets are probably dropped by a firewall
 - any other network error (`OSError`, for example "No route to host") is reported with its message, and the scan goes on
 
-The function only returns `(port, status)` and does not print anything. The ports are checked in parallel by a pool of 100 threads (`ThreadPoolExecutor`). The results come back in port order, and then they are printed and counted. Every socket is closed after the attempt.
+The function only returns `(port, status)` and does not print anything. The ports are checked in parallel by a pool of threads (`ThreadPoolExecutor`). The results come back in port order, and then they are printed and counted. Every socket is closed after the attempt.
+
+Command-line arguments are parsed with `argparse`, which also generates `--help`.
 
 ## Performance
 Threads do not make a single check faster. They let the scanner wait for many ports at the same time.
@@ -50,19 +63,17 @@ On localhost without filtered ports, v4 is slightly slower than v3 (0.33 s vs 0.
 
 ## Limitations
 - A firewall that rejects connections instead of dropping them looks exactly like a closed port. A connect scan cannot tell the difference.
-- The timeout is fixed at 0.2 s: fast on localhost, but a slow host may not answer in time, and an open port would be reported as filtered.
-- The number of threads is fixed at 100. Too many parallel connections can overload a weak host or trigger rate limiting and IDS, and then lost answers make open ports look filtered.
+- A short timeout is fast, but on a slow network an open port may not answer in time and is reported as filtered. Increase `--timeout` for real networks.
+- Many threads make the scan fast but noisy: too many parallel connections can overload a weak host or trigger rate limiting and IDS, and then lost answers make open ports look filtered.
+- The thread limit (1000) keeps the scanner under the default Linux limit of open files per process (`ulimit -n`, usually 1024): every thread holds a socket.
 - TCP only, no UDP.
 
 ## Roadmap
 - [x] Report closed and filtered ports separately
 - [x] Multithreading to scan many ports in parallel
-- [ ] Configurable timeout and number of threads
+- [x] Configurable timeout and number of threads
 - [ ] Service detection (banner grabbing)
 - [ ] SYN scan
 
 ## Legal
-Only scan hosts you own or have written permission to test. Scanning systems without authorization may be illegal.
-
-## License
-MIT
+Only scan hosts you own or have written permission to test.
