@@ -6,6 +6,27 @@ import time
 
 usage = f'Usage: {sys.argv[0]} <host> <start_port> <end_port>'
 
+def scan_port(host, port):
+
+	mysock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+	mysock.settimeout(0.2)
+
+	try:
+		mysock.connect((host, port))
+		return port, 'open'
+			
+	except ConnectionRefusedError:
+		return port, 'closed'
+			
+	except TimeoutError:
+		return port, 'filtered'
+			
+	except OSError as e:
+		return port, f'error: {e}'
+		
+	finally:
+		mysock.close()
+
 if (len(sys.argv)-1) != 3:
 	print(usage)
 	sys.exit(1)
@@ -30,24 +51,19 @@ closedports = 0
 starttime = time.perf_counter()
 
 for port in range(start, end+1):
-	mysock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-	mysock.settimeout(0.2)
-	try:
-		mysock.connect((host, port))
-		print(f'Port {port}/tcp is open')
+
+	p, status = scan_port(host, port)
+
+	if status == 'open':
 		openedports += 1
-		
-	except ConnectionRefusedError:
+		print(f'Port {p}/tcp is open')
+	elif status == 'closed':
 		closedports += 1
-		
-	except TimeoutError:
-		print(f'Port {port}/tcp is filtered')
-		
-	except OSError as e:
-		print(f'Port {port}/tcp error: {e}')
+	elif status == 'filtered':
+		print(f'Port {p}/tcp is filtered')
+	else:
+		print(f'Port {p}/tcp has {status}')
 	
-	finally:
-		mysock.close()
 		
 endtime = time.perf_counter()
 print(f'Scan finished: {openedports} open ports, {endtime - starttime:.3f}s\n{closedports} ports are closed!')
