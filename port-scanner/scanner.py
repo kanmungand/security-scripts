@@ -10,17 +10,28 @@ def scan_port(host, port, timeout):
 	mysock.settimeout(timeout)
 
 	try:
+		
 		mysock.connect((host, port))
-		return port, 'open'
+		try:
+			serv = mysock.recv(1024)
+			banner = serv.decode(errors='ignore').strip()
+			if banner:
+				return port, 'open', banner
+			else:
+				return port, 'open', 'no banner'
+			
+		except TimeoutError:
+			return port, 'open', 'no banner'	
+		
 			
 	except ConnectionRefusedError:
-		return port, 'closed'
+		return port, 'closed', 'no banner'
 			
 	except TimeoutError:
-		return port, 'filtered'
+		return port, 'filtered', 'no banner'
 			
 	except OSError as e:
-		return port, f'error: {e}'
+		return port, f'error: {e}', 'no banner'
 		
 	finally:
 		mysock.close()
@@ -58,10 +69,10 @@ starttime = time.perf_counter()
 with concurrent.futures.ThreadPoolExecutor(max_workers=args.threads) as executor:
 
 	results = executor.map(scan_port, [host] * count, range(start,end+1), [args.timeout] * count)
-	for p, status in results:
+	for p, status, banner in results:
 		if status == 'open':
 			openedports += 1
-			print(f'Port {p}/tcp is open')
+			print(f'Port {p}/tcp is open {banner}')
 		elif status == 'closed':
 			closedports += 1
 		elif status == 'filtered':
